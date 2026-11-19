@@ -28,19 +28,19 @@ $groups = [
     ['dashboard.php','Dashboard','dashboard',['admin','hr','cashier']],
   ],
   'Sales' => [
-    ['pos.php','Point of Sale','pos',['admin','cashier']],
+ // ['pos.php','Point of Sale','pos',['admin','cashier']],
     ['products.php','Products','products',['admin']],
-    ['sales_report.php','Sales Report','sales',['admin']],
+    ['sales_report.php','POS Sales Report','sales',['admin']],
   ],
   'Human Resources' => [
-    ['employees.php','Employees','employees',['admin','hr']],
+    ['employees.php','Employee Registration','employees',['admin','hr']],
     ['employee_report.php','Employee Report','emp_rpt',['admin','hr']],
     ['payroll.php','Run Payroll','payroll',['admin','hr']],
     ['payroll_report.php','Payroll Report','pay_rpt',['admin','hr']],
   ],
   'Administration' => [
-    ['users.php','User Accounts','users',['admin']],
-    ['user_report.php','User Report','user_rpt',['admin']],
+    ['users.php','User Account Management','users',['admin']],
+    ['user_report.php','User Account Report','user_rpt',['admin']],
   ],
 ];
 

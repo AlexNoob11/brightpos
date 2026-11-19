@@ -1,19 +1,57 @@
-<?php require 'config.php'; require_login(['admin','cashier']); $title='Point of Sale';
-$prods=$pdo->query("SELECT id,sku,name,price,stock,image FROM products WHERE active=1 AND stock>0 ORDER BY name")->fetchAll();
-include 'includes/header.php';?>
+<?php
+require 'config.php';
+require_login(['admin']);
+$title = 'Admin POS Terminal';
+
+$prods = $pdo->query("
+  SELECT id, sku, name, price, stock, image
+  FROM products
+  WHERE active = 1 AND stock > 0
+  ORDER BY name
+")->fetchAll();
+
+foreach ($prods as &$p) {
+  $p['id'] = (int)$p['id'];
+  $p['price'] = (float)$p['price'];
+  $p['stock'] = (int)$p['stock'];
+}
+unset($p);
+
+include 'includes/header.php';
+?>
 
 <style>
+  .admin-pos-note {
+    background: var(--primary-light, #eef2ff);
+    border: 1px solid #c7d2fe;
+    color: var(--dark, #0f172a);
+    border-radius: var(--radius-sm, 8px);
+    padding: 12px 16px;
+    font-size: 13px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .admin-pos-note a {
+    color: var(--primary, #6366f1);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .admin-pos-note a:hover { text-decoration: underline; }
+
   .pos-layout {
     display: grid;
     grid-template-columns: 1.6fr 1fr;
     gap: 24px;
     align-items: start;
   }
-  @media(max-width: 1024px) {
+  @media (max-width: 1024px) {
     .pos-layout { grid-template-columns: 1fr; }
   }
 
-  /* Catalog Section */
   .pos-catalog {
     background: var(--card-bg, #fff);
     border: 1px solid var(--border, #e2e8f0);
@@ -60,15 +98,15 @@ include 'includes/header.php';?>
     flex-direction: column;
     gap: 6px;
     transition: all .2s cubic-bezier(0.16, 1, 0.3, 1);
-    position: relative;
     font: inherit;
   }
-  .prod-btn:hover {
+  .prod-btn:hover:not(:disabled) {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px -4px rgba(99, 102, 241, 0.12);
     border-color: #cbd5e1;
   }
-  .prod-btn:active { transform: scale(0.97); }
+  .prod-btn:active:not(:disabled) { transform: scale(0.97); }
+  .prod-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .prod-btn b {
     font-size: 13px;
     font-weight: 700;
@@ -93,9 +131,9 @@ include 'includes/header.php';?>
     border-radius: 4px;
     align-self: flex-start;
     margin-top: auto;
+    font-variant-numeric: tabular-nums;
   }
 
-  /* Cart & Checkout Panel */
   .cart-panel {
     background: var(--card-bg, #fff);
     border: 1px solid var(--border, #e2e8f0);
@@ -108,6 +146,12 @@ include 'includes/header.php';?>
     position: sticky;
     top: 80px;
   }
+  .cart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
   .cart-panel h3 {
     margin: 0;
     font-size: 16px;
@@ -115,6 +159,17 @@ include 'includes/header.php';?>
     color: var(--dark, #0f172a);
     letter-spacing: -0.2px;
   }
+  .btn-clear {
+    background: #f1f5f9;
+    border: 1px solid var(--border, #e2e8f0);
+    color: var(--slate, #64748b);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-clear:hover { background: #e2e8f0; color: var(--dark, #0f172a); }
 
   .cart-table-wrap {
     max-height: 220px;
@@ -145,19 +200,12 @@ include 'includes/header.php';?>
     vertical-align: middle;
   }
   .cart-table input[type="number"] {
-    width: 52px;
+    width: 56px;
     padding: 4px 6px;
     border: 1px solid var(--border, #e2e8f0);
     border-radius: 4px;
     font-weight: 600;
     text-align: center;
-  }
-  .cart-empty {
-    padding: 24px;
-    text-align: center;
-    color: var(--slate, #64748b);
-    font-size: 13px;
-    margin: 0;
   }
 
   .cart-summary {
@@ -174,6 +222,7 @@ include 'includes/header.php';?>
     font-size: 16px;
     font-weight: 800;
     color: var(--dark, #0f172a);
+    font-variant-numeric: tabular-nums;
   }
   .total-row span:last-child {
     color: var(--primary, #6366f1);
@@ -190,7 +239,13 @@ include 'includes/header.php';?>
     font-weight: 600;
     color: var(--slate, #64748b);
   }
-  .form-group input {
+  .cash-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .cash-row input {
+    flex: 1;
     padding: 9px 12px;
     border: 1px solid var(--border, #e2e8f0);
     border-radius: var(--radius-sm, 8px);
@@ -200,15 +255,28 @@ include 'includes/header.php';?>
     outline: none;
     transition: border-color .15s;
   }
-  .form-group input:focus {
+  .cash-row input:focus {
     border-color: var(--primary, #6366f1);
     box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
   }
+  .btn-exact {
+    background: #eef2ff;
+    color: var(--primary, #6366f1);
+    border: 1px solid #c7d2fe;
+    border-radius: var(--radius-sm, 8px);
+    padding: 0 12px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-exact:hover { background: #e0e7ff; }
 
   .change-display {
     font-size: 13.5px;
     color: var(--slate, #64748b);
     margin: 0;
+    font-variant-numeric: tabular-nums;
   }
   .change-display b {
     color: var(--success, #10b981);
@@ -228,8 +296,9 @@ include 'includes/header.php';?>
     transition: opacity .15s, transform .15s;
     box-shadow: 0 4px 12px rgba(99,102,241,0.3);
   }
-  .btn-pay:hover { opacity: 0.92; transform: translateY(-1px); }
-  .btn-pay:active { transform: scale(0.98); }
+  .btn-pay:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+  .btn-pay:active:not(:disabled) { transform: scale(0.98); }
+  .btn-pay:disabled { opacity: 0.6; cursor: not-allowed; }
 
   .btn-rm {
     background: none;
@@ -245,6 +314,11 @@ include 'includes/header.php';?>
   .btn-rm:hover { background: #fee2e2; }
 </style>
 
+<div class="admin-pos-note">
+  <span><strong>Admin Counter Mode:</strong> Use this register for walk-in sales or checkout testing without switching to the employee portal.</span>
+  <a href="sales_report.php">View Sales Report &rarr;</a>
+</div>
+
 <div class="pos-layout">
   <!-- Left: Product Catalog -->
   <div class="pos-catalog">
@@ -254,8 +328,11 @@ include 'includes/header.php';?>
 
   <!-- Right: Cart & Checkout -->
   <div class="cart-panel">
-    <h3>Current Sale</h3>
-    
+    <div class="cart-header">
+      <h3>Current Sale</h3>
+      <button type="button" id="clear-cart" class="btn-clear">Clear</button>
+    </div>
+
     <div class="cart-table-wrap">
       <table id="cart-table" class="cart-table"></table>
     </div>
@@ -268,28 +345,43 @@ include 'includes/header.php';?>
 
       <div class="form-group">
         <label for="cash">Cash Received</label>
-        <input id="cash" type="number" step="0.01" min="0" placeholder="0.00">
+        <div class="cash-row">
+          <input id="cash" type="number" step="0.01" min="0" placeholder="0.00">
+          <button type="button" id="exact" class="btn-exact">Exact</button>
+        </div>
       </div>
 
       <p class="change-display">Change Due: <b id="chg"><?=CUR?>0.00</b></p>
 
-      <button id="pay" class="btn-pay">Complete Sale & Print</button>
+      <button id="pay" class="btn-pay" type="button">Complete Sale &amp; Print</button>
       <p id="msg" style="display:none; margin:0; padding:10px; background:#fee2e2; color:#b91c1c; border-radius:6px; font-size:13px; font-weight:600; text-align:center;"></p>
     </div>
   </div>
 </div>
 
 <script>
-const P = <?=json_encode($prods)?>, CUR = <?=json_encode(CUR)?>, TOKEN = <?=json_encode(csrf())?>;
-let cart = {};
-const $ = id => document.getElementById(id), f = n => CUR + Number(n).toFixed(2), esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P = <?=json_encode($prods, JSON_HEX_TAG|JSON_HEX_AMP)?>;
+const CUR = <?=json_encode(CUR)?>;
+const TOKEN = <?=json_encode(csrf())?>;
+let cart = {}, busy = false;
+
+const $ = id => document.getElementById(id);
+const f = n => CUR + Number(n || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function showErr(text) {
+  const m = $('msg');
+  m.textContent = text;
+  m.style.display = 'block';
+}
 
 function grid() {
-  const q = $('q').value.toLowerCase();
-  $('prods').innerHTML = P.filter(p => (p.name + p.sku).toLowerCase().includes(q)).map(p => `
-    <button type="button" class="prod-btn" data-id="${p.id}">
+  const q = $('q').value.trim().toLowerCase();
+  const list = P.filter(p => (p.name + ' ' + p.sku).toLowerCase().includes(q));
+  $('prods').innerHTML = list.map(p => `
+    <button type="button" class="prod-btn" data-id="${p.id}" ${p.stock <= 0 ? 'disabled' : ''}>
       <b>${esc(p.name)}</b>
-      <small>${esc(p.sku)} &middot; ${p.stock} left</small>
+      <small>${esc(p.sku)} &middot; ${p.stock > 0 ? p.stock + ' left' : 'Out of stock'}</small>
       <span class="prod-price">${f(+p.price)}</span>
     </button>`).join('') || '<p style="grid-column:1/-1; text-align:center; color:var(--slate); padding:30px;">No products found.</p>';
 }
@@ -297,10 +389,10 @@ function grid() {
 function draw() {
   let t = 0;
   let h = '<tr><th>Item</th><th>Qty</th><th style="text-align:right">Sub</th><th></th></tr>';
-  
   const ids = Object.keys(cart);
+
   if (ids.length === 0) {
-    $('cart-table').innerHTML = '';
+    $('cart-table').innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--slate);padding:20px;">Cart is empty. Select an item to start.</td></tr>';
     $('tot').textContent = f(0);
     $('chg').textContent = f(0);
     return 0;
@@ -308,19 +400,21 @@ function draw() {
 
   for (const id of ids) {
     const p = P.find(x => x.id == id);
+    if (!p) continue;
     const q = cart[id];
-    t += p.price * q;
+    const sub = p.price * q;
+    t += sub;
     h += `<tr>
       <td>${esc(p.name)}</td>
       <td><input type="number" min="1" max="${p.stock}" value="${q}" data-q="${id}" aria-label="Quantity"></td>
-      <td style="text-align:right">${f(p.price * q)}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums">${f(sub)}</td>
       <td style="text-align:right"><button type="button" class="btn-rm" data-rm="${id}" aria-label="Remove">&times;</button></td>
     </tr>`;
   }
-  
+
   $('cart-table').innerHTML = h;
   $('tot').textContent = f(t);
-  
+
   const cash = parseFloat($('cash').value) || 0;
   $('chg').textContent = f(Math.max(0, cash - t));
   return t;
@@ -328,9 +422,11 @@ function draw() {
 
 $('prods').onclick = e => {
   const b = e.target.closest('.prod-btn');
-  if (!b) return;
+  if (!b || b.disabled) return;
   const id = b.dataset.id, p = P.find(x => x.id == id);
+  if (!p || p.stock <= 0) return;
   cart[id] = Math.min((cart[id] || 0) + 1, p.stock);
+  $('msg').style.display = 'none';
   draw();
 };
 
@@ -345,7 +441,23 @@ $('cart-table').onchange = e => {
   const id = e.target.dataset.q;
   if (id) {
     const p = P.find(x => x.id == id);
-    cart[id] = Math.max(1, Math.min(+e.target.value || 1, p.stock));
+    const val = parseInt(e.target.value, 10) || 1;
+    cart[id] = Math.max(1, Math.min(val, p.stock));
+    draw();
+  }
+};
+
+$('clear-cart').onclick = () => {
+  cart = {};
+  $('cash').value = '';
+  $('msg').style.display = 'none';
+  draw();
+};
+
+$('exact').onclick = () => {
+  const t = draw();
+  if (t > 0) {
+    $('cash').value = Number(t).toFixed(2);
     draw();
   }
 };
@@ -354,20 +466,23 @@ $('q').oninput = grid;
 $('cash').oninput = draw;
 
 $('pay').onclick = async () => {
-  const t = draw(), m = $('msg');
-  m.style.display = 'none';
+  if (busy) return;
+  const t = draw();
+  $('msg').style.display = 'none';
+
   if (!Object.keys(cart).length) {
-    m.textContent = 'Cart is empty.';
-    m.style.display = 'block';
+    showErr('Cart is empty.');
     return;
   }
-  
+
   const cashGiven = parseFloat($('cash').value) || 0;
   if (cashGiven < t) {
-    m.textContent = 'Cash received is less than the grand total.';
-    m.style.display = 'block';
+    showErr('Cash received is less than the grand total.');
     return;
   }
+
+  busy = true;
+  $('pay').disabled = true;
 
   try {
     const r = await fetch('api_checkout.php', {
@@ -381,18 +496,20 @@ $('pay').onclick = async () => {
     });
     const j = await r.json();
     if (j.ok) {
-      window.location = 'receipt.php?id=' + j.id;
+      const rid = j.id || j.sale_id;
+      window.location = rid ? ('receipt.php?id=' + rid) : 'sales_report.php';
     } else {
-      m.textContent = j.error || 'Checkout failed.';
-      m.style.display = 'block';
+      showErr(j.error || 'Checkout failed.');
     }
   } catch (err) {
-    m.textContent = 'A network error occurred during checkout.';
-    m.style.display = 'block';
+    showErr('A network error occurred during checkout.');
+  } finally {
+    busy = false;
+    $('pay').disabled = false;
   }
 };
 
-grid(); 
+grid();
 draw();
 </script>
 

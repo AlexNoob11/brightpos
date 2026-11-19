@@ -182,11 +182,11 @@ include 'includes/header.php';?>
   <div class="form-grid">
     <div>
       <label for="a">Full Name *</label>
-      <input id="a" name="full_name" required placeholder="John Doe">
+      <input id="a" name="full_name" required placeholder="Your Name">
     </div>
     <div>
       <label for="b">Username *</label>
-      <input id="b" name="username" required placeholder="johndoe">
+      <input id="b" name="username" required placeholder="Username">
     </div>
     <div>
       <label for="c">Password (8+ chars) *</label>

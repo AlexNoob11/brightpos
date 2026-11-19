@@ -1,8 +1,31 @@
 <?php require 'config.php'; require_login(['admin']); $title='POS Sales Report';
 $a=$_GET['from']??date('Y-m-01');$b=$_GET['to']??date('Y-m-d');
-$s=$pdo->prepare("SELECT s.*,u.full_name,(SELECT SUM(qty) FROM sale_items WHERE sale_id=s.id) items FROM sales s JOIN users u ON u.id=s.user_id WHERE DATE(s.created_at) BETWEEN ? AND ? ORDER BY s.id DESC");$s->execute([$a,$b]);$rows=$s->fetchAll();
+$s=$pdo->prepare("
+  SELECT s.*,
+         COALESCE(
+           NULLIF(TRIM(CONCAT_WS(' ', e.first_name, e.last_name)), ''),
+           NULLIF(TRIM(u.full_name), ''),
+           'Cashier'
+         ) AS full_name,
+         (SELECT COALESCE(SUM(qty), 0) FROM sale_items WHERE sale_id=s.id) AS items
+  FROM sales s
+  LEFT JOIN employees e ON e.id = COALESCE(s.employee_id, s.user_id)
+  LEFT JOIN users u ON u.id = s.user_id
+  WHERE DATE(s.created_at) BETWEEN ? AND ?
+  ORDER BY s.id DESC
+");
+$s->execute([$a,$b]);$rows=$s->fetchAll();
 $tot=array_sum(array_column($rows,'total'));
-$t=$pdo->prepare("SELECT si.name,SUM(si.qty) q,SUM(si.subtotal) amt FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE DATE(s.created_at) BETWEEN ? AND ? GROUP BY si.name ORDER BY amt DESC LIMIT 5");$t->execute([$a,$b]);$top=$t->fetchAll();
+$t=$pdo->prepare("
+  SELECT si.name, SUM(si.qty) q, SUM(si.subtotal) amt
+  FROM sale_items si
+  JOIN sales s ON s.id=si.sale_id
+  WHERE DATE(s.created_at) BETWEEN ? AND ?
+  GROUP BY si.name
+  ORDER BY amt DESC
+  LIMIT 5
+");
+$t->execute([$a,$b]);$top=$t->fetchAll();
 include 'includes/header.php';?>
 
 <style>
@@ -95,6 +118,7 @@ include 'includes/header.php';?>
     font-weight: 800;
     color: var(--dark, #0f172a);
     letter-spacing: -0.5px;
+    font-variant-numeric: tabular-nums;
   }
 
   /* Tables & Cards */
@@ -143,7 +167,12 @@ include 'includes/header.php';?>
   .modern-table a:hover {
     text-decoration: underline;
   }
-  .text-right { text-align: right; }
+  .modern-table th.text-right,
+  .modern-table td.text-right {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 </style>
 
 <!-- Filter Form -->

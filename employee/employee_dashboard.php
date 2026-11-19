@@ -9,7 +9,7 @@ foreach ($prods as &$p) {
   $p['id']=(int)$p['id']; 
   $p['price']=(float)$p['price']; 
   $p['stock']=(int)$p['stock']; 
-  $p['category']=(string)($p['category'] ?? 'General');
+  $p['category']=(string)($p['category'] ?? 'Kitchen Utensils');
 } 
 unset($p);
 
@@ -81,9 +81,9 @@ body{margin:0;background:var(--bg);color:var(--dark);font:14px/1.5 system-ui,-ap
 .im em{font:700 30px Georgia,serif;color:#cbd5e1;font-style:normal}
 .pc.out{opacity:.4;cursor:not-allowed;pointer-events:none}
 .pc.out .im::after{content:"SOLD OUT";position:absolute;inset:auto 0 0;background:var(--danger);color:#fff;font-size:9px;font-weight:800;padding:3px;letter-spacing:.5px}
-.lb{font-size:12.5px;font-weight:600;color:var(--dark);margin-top:auto;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.lb small{display:block;color:var(--slate);font-weight:400;font-size:11px;margin-top:2px}
-.lb .price-tag{display:block;color:var(--primary);font-weight:700;font-size:13px;margin-top:5px;background:var(--primary-light);padding:3px 6px;border-radius:4px}
+.lb{font-size:12.5px;font-weight:600;color:var(--dark);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-bottom:4px}
+.cat-tag{display:block;color:var(--slate);font-weight:400;font-size:11px;margin-bottom:6px}
+.price-tag{display:block;color:var(--primary);font-weight:700;font-size:13px;margin-top:auto;background:var(--primary-light);padding:4px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 .pc.flash{animation:flashAnim .6s ease}
 @keyframes flashAnim{0%{box-shadow:0 0 0 4px rgba(99,102,241,0.4)}100%{box-shadow:none}}
 
@@ -193,7 +193,7 @@ dialog::backdrop{background:rgba(15, 23, 42, 0.6);backdrop-filter:blur(4px)}
       </select>
       <select id="sel" aria-label="Select product">
         <option value="">Select Product</option>
-        <?php foreach($prods as $p) echo '<option value="'.$p['id'].'" data-cat="'.e($p['category']).'"'.($p['stock']<=0?' disabled':'').'>'.e($p['name']).' ('.e($p['category']).') - '.CUR.number_format($p['price'],2).'</option>'; ?>
+        <?php foreach($prods as $p) echo '<option value="'.$p['id'].'" data-cat="'.e($p['category']).'" data-price="'.number_format((float)$p['price'],2,'.','').'"'.($p['stock']<=0?' disabled':'').'>'.e($p['name']).' ('.e($p['category']).') - '.e(CUR).number_format((float)$p['price'],2).'</option>'; ?>
       </select>
       <button class="b red" id="bSearch" type="button" style="padding: 0 22px;">Select</button>
     </div>
@@ -267,7 +267,7 @@ dialog::backdrop{background:rgba(15, 23, 42, 0.6);backdrop-filter:blur(4px)}
 const P=<?=json_encode($prods, JSON_HEX_TAG|JSON_HEX_AMP)?>, D=<?=json_encode($disc)?>, CUR=<?=json_encode(CUR)?>, TOKEN=<?=json_encode(csrf())?>, STORE=<?=json_encode(APP_NAME)?>;
 const TAX_RATE = 0.12;
 const $=id=>document.getElementById(id), r2=x=>Math.round((x+Number.EPSILON)*100)/100;
-const f=n=>CUR+r2(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const f=n=>CUR+(Math.round((Number(n||0)+Number.EPSILON)*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const byId=id=>P.find(p=>p.id===id), rate=()=>D.find(d=>d.key===document.querySelector('input[name=disc]:checked').value).rate;
 let cart={}, sel=null, target='f_cash', busy=false, T={gross:0,disc:0,subtotal:0,tax:0,total:0,qty:0};
@@ -276,15 +276,16 @@ function msg(t,err){const m=$('msg');m.textContent=t||'';m.className=err?'err':'
 
 function grid(filterCat=''){
   const filtered = filterCat ? P.filter(p => p.category === filterCat) : P;
-  $('grid').innerHTML = filtered.map(p => `
-    <button type="button" class="pc${p.stock<=0?' out':''}" data-id="${p.id}" ${p.stock<=0?'disabled':''}>
+  $('grid').innerHTML = filtered.map(p => {
+    const priceVal = Number(p.price || 0);
+    return `
+    <button type="button" class="pc${p.stock<=0?' out':''}" data-id="${p.id}" data-price="${priceVal.toFixed(2)}" ${p.stock<=0?'disabled':''}>
       <span class="im">${p.image?`<img src="../${esc(p.image)}" alt="" loading="lazy" onerror="this.remove()">`:''}<em>${esc(p.name.charAt(0))}</em></span>
-      <span class="lb">
-        ${esc(p.name)}
-        <small>${esc(p.category)}</small>
-        <span class="price-tag">${f(p.price)}</span>
-      </span>
-    </button>`).join('');
+      <span class="lb">${esc(p.name)}</span>
+      <small class="cat-tag">${esc(p.category)}</small>
+      <span class="price-tag">${f(priceVal)}</span>
+    </button>`;
+  }).join('');
 }
 
 function updateProductDropdown(filterCat='') {
@@ -294,7 +295,8 @@ function updateProductDropdown(filterCat='') {
   const filtered = filterCat ? P.filter(p => p.category === filterCat) : P;
   
   filtered.forEach(p => {
-    html += `<option value="${p.id}" data-cat="${esc(p.category)}" ${p.stock<=0?'disabled':''}>${esc(p.name)} (${esc(p.category)}) - ${CUR}${p.price.toFixed(2)}</option>`;
+    const priceVal = Number(p.price || 0);
+    html += `<option value="${p.id}" data-cat="${esc(p.category)}" data-price="${priceVal.toFixed(2)}" ${p.stock<=0?'disabled':''}>${esc(p.name)} (${esc(p.category)}) - ${CUR}${priceVal.toFixed(2)}</option>`;
   });
   selEl.innerHTML = html;
   selEl.value = currentVal;
