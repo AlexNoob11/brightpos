@@ -1,2 +1,2 @@
-### BrightPOS Web
-# Using PHP & Mysql
+# BrightPOS Web
+Using PHP & Mysql
